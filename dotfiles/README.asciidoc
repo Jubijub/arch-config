@@ -60,13 +60,18 @@ deploying the wrong tree.
 
 ### Notable pieces
 
-* `niri/config.kdl` and `noctalia/config.toml` branch on the role (monitor, GPU,
-  backlight, numlock, system-monitor widgets). Both are ignored entirely where
-  `desktop` is false.
-* `system/` holds verbatim `/etc` drop-ins that chezmoi can't manage directly (it
-  only touches `$HOME`); `.chezmoiscripts/run_onchange_install-system-files.sh.tmpl`
-  installs them with `sudo` on `chezmoi apply`, and is a no-op where
-  `systemfiles` is false.
+* `niri/config.kdl` and `noctalia/config.toml` branch on the capability flags
+  (`monitor`, `gpu`, `backlight`, `numlock`, `sysmon`). Both are ignored entirely
+  where `desktop` is false, and `config.kdl.tmpl` calls `fail` outright if a role
+  claims `desktop` without a `monitor`/`gpu` block.
+* `system/` holds files copied verbatim outside `$HOME`, which chezmoi cannot
+  manage itself: `/etc` drop-ins and `/var/lib/noctalia-greeter/greeter.toml`.
+  `.chezmoiscripts/run_onchange_install-system-files.sh.tmpl` installs them with
+  `sudo` on `chezmoi apply`, mirrors `Pictures/Wallpapers/` into
+  `/usr/share/backgrounds` (the greeter runs as the greetd user and cannot read
+  `$HOME`), and is a no-op where `systemfiles` is false. Within it, the i2c-dev
+  module load is gated on `rgb` and the NVIDIA application profile on
+  `nvidia_dm`.
 * `.chezmoiscripts/run_after_claude-settings-env.sh.tmpl` merges the two
   `SSH_ASKPASS` keys into `~/.claude/settings.json` with `jq` on every apply;
   the file itself stays unmanaged because Claude Code writes to it.
@@ -75,7 +80,17 @@ deploying the wrong tree.
 * `macos/set-input-sources.swift` + `run_after_darwin-keyboard-layout.sh.tmpl`
   install the `us-altgr-intl` keyboard layout (the macOS counterpart to the
   `us` / `altgr-intl` XKB variant) and make it the default input source in both
-  the session and the login window. No-op on Linux.
+  the session and the login window. No-op on Linux. The `.keylayout` file itself
+  is fetched by `.chezmoiexternal.toml.tmpl`, not vendored.
+* `.chezmoiexternal.toml.tmpl` pulls three things from upstream rather than
+  vendoring them, each gated on a capability: the tmux plugin manager and that
+  keyboard layout on `darwin` (Arch gets TPM from a package), and zathura's
+  Catppuccin Mocha theme where `desktop` is true. All three carry a
+  `refreshPeriod` so `chezmoi apply` does not hit the network every run.
+* `dot_local/bin/ssh-askpass` answers the FIDO2 key's PIN prompt in a graphical
+  dialog, so ssh works in processes with no controlling terminal (agentic
+  sessions, hooks). It branches on `os` for the dialog backend. The touch on the
+  key is still required and still physical.
 * `vscode-extensions.txt` + `run_onchange_install-vscode-extensions.sh.tmpl`
   install the VSCode extension set on *both* OSes (extensions are not files, so
   chezmoi cannot manage them the way it manages `settings.json`).
@@ -112,8 +127,11 @@ nothing.
   https://www.nerdfonts.com/[Nerd Fonts] patch -- `Iosevka NF` for editors and
   `IosevkaTerm Nerd Font Mono` (the Term cut) for terminals, deliberately two
   different families.
-* GTK apps are forced dark via `gsettings ... color-scheme prefer-dark` (no theme
-  engine -- full GTK theming was given up as too flaky).
+* GTK apps are forced dark by the dconf `color-scheme` key served through
+  `xdg-desktop-portal-gtk` (a manual step, in wiki 06b); the `gtk-3.0`/`gtk-4.0`
+  `settings.ini` deployed here is the fallback for apps that ignore the portal
+  and read `settings.ini` directly. No theme engine -- full GTK theming was given
+  up as too flaky.
 
 ### Shell & CLI
 * https://fishshell.com[fish] : main shell, with https://github.com/jorgebucaran/fisher[Fisher]
@@ -131,7 +149,8 @@ nothing.
 * https://github.com/YaLTeR/niri[niri] : scrollable-tiling Wayland compositor.
 * https://github.com/noctalia-dev/noctalia[Noctalia] : Wayland bar + shell,
   polkit agent, lock screen.
-* https://pwmt.org/projects/zathura/[zathura] : PDF/ePub viewer, dark mode.
+* https://pwmt.org/projects/zathura/[zathura] : PDF/ePub viewer, dark mode
+  (Catppuccin theme fetched as a chezmoi external).
 * https://rclone.org[rclone] : Google Drive as a FUSE mount (user unit).
 
 ## Layout
@@ -150,16 +169,26 @@ nothing.
   `dot_config/Code/` copy is the Linux one; only one is ever deployed).
 * `dot_config/nvim/` : Neovim config.
 * `dot_config/pipewire/` : PipeWire tweaks.
-* `dot_config/{gtk-3.0,gtk-4.0}/` : Nautilus sidebar bookmarks, dark-theme `settings.ini`.
+* `dot_config/private_gtk-3.0/`, `dot_config/gtk-4.0/` : Nautilus sidebar
+  bookmarks, dark-theme `settings.ini`.
 * `dot_config/chrome-flags.conf` : Chrome uses gnome-keyring via libsecret.
 * `Pictures/Wallpapers/` : wallpapers (Noctalia's default wallpaper folder).
-* `system/etc/` : `/etc` drop-ins (locale, resolvconf, reflector, pacman hooks,
-  the workstation-only NVIDIA application profile for niri), installed by the
-  run-script.
+* `system/` : files installed outside `$HOME` by the run-script. `etc/` has
+  locale, resolvconf, NetworkManager's rc-manager, reflector, the pacman hooks,
+  the nvidia modprobe options, the `rgb`-gated i2c-dev module load and the
+  `nvidia_dm`-gated NVIDIA application profile for niri; `var/` has the
+  noctalia-greeter config.
 * `macos/` : macOS-only helpers that are not `$HOME` files. Currently the Swift
   utility that drives the Text Input Sources API; run from the source tree, never
   deployed.
+* `dot_local/bin/` : `ssh-askpass` (FIDO2 PIN dialog, templated per OS) and the
+  `rgb`-gated `openrgb-apply` / `ram-rgb`.
+* `private_dot_claude/CLAUDE.md` : the global Claude Code instructions, deployed
+  to every machine. Its sibling `settings.json` is deliberately *not* managed
+  (see above).
 * `.chezmoidata.yaml` : the machine roles table (see above).
+* `.chezmoiexternal.toml.tmpl` : upstream files fetched instead of vendored (see
+  above).
 * `Brewfile`, `vscode-extensions.txt` : package / extension lists read by the
   run-scripts. Not deployed to `$HOME`.
 

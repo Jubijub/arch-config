@@ -12,8 +12,9 @@
 #      sitting at. Keeping `os` here means every role's output can be rendered
 #      and diffed from any machine (see README.asciidoc, "Testing a change").
 #
-# `os` is cross-checked against the real `.chezmoi.os` in .chezmoi.toml.tmpl,
-# so it cannot drift out of sync.
+# `os` is cross-checked against the real `.chezmoi.os` in .chezmoiignore (which
+# is rendered on every apply; .chezmoi.toml.tmpl cannot do it, as this file is
+# not loaded yet at `chezmoi init` time), so it cannot drift out of sync.
 #
 # Capabilities:
 #   os          -- "linux" or "darwin"; must match .chezmoi.os

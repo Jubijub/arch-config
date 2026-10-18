@@ -23,7 +23,8 @@
 # (chezmoi can't manage files outside $HOME); README is repo documentation.
 # Brewfile and vscode-extensions.txt are read by run_onchange_ scripts, not deployed.
 # macos/ holds the TIS helper compiled by run_after_darwin-keyboard-layout.sh.
-# (Wallpapers under dot_local/share/wallpapers/ ARE deployed.)
+# (Wallpapers under Pictures/Wallpapers/ ARE deployed, and the run-script also
+# mirrors them into /usr/share/backgrounds for the greeter.)
 system
 macos
 README.asciidoc
