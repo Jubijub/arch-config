@@ -128,3 +128,20 @@ roles:
     nvidia_dm: false
     numlock: false
     backlight: ""
+  # Mac mini, Apple Silicon. Identical to `macbook` today -- declared as its own
+  # role rather than reusing that one so the two can diverge without a rename.
+  #
+  # `desktop` stays false and must stay false even if a macOS tiling WM
+  # (yabai/AeroSpace) lands here: that flag gates the whole niri/Wayland tree
+  # (niri, noctalia, pipewire, gtk, zathura, the rclone unit), none of which
+  # exists on darwin. A macOS compositor needs its own capability flag.
+  macmini:
+    os: darwin
+    arch: false
+    systemfiles: false
+    desktop: false
+    sysmon: false
+    rgb: false
+    nvidia_dm: false
+    numlock: false
+    backlight: ""

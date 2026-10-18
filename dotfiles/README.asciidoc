@@ -42,6 +42,7 @@ are hardcoded anywhere. The role indexes the `roles` table in
 |`laptop`      |Lenovo Legion Pro 7i Gen 10, Arch + niri
 |`wsl`         |Arch on WSL2 (declared, not yet configured)
 |`macbook`     |MacBook "Neo", Apple Silicon, macOS
+|`macmini`     |Mac mini, Apple Silicon, macOS
 |===
 
 *Add a machine by adding a row to `.chezmoidata.yaml`*, not by adding another
