@@ -40,7 +40,7 @@ end    = ["tray", "clipboard", "network", "bluetooth", "volume", "brightness", "
 # `max_label_chars = 2` keeps a stray long name from stretching the bar; numeric
 # ids are never truncated.
 [widget.workspaces]
-display         = "name"
+label_source    = "name"
 max_label_chars = 2
 scale      = 1.4
 pill_scale = 1.0   # validator maximum is 1
@@ -51,9 +51,10 @@ pill_scale = 1.0   # validator maximum is 1
 # ram_pct, swap_pct, gpu_usage, gpu_temp, gpu_vram, disk_pct, net_rx, net_tx.
 # Only three instances exist on purpose (hover shows the rest).
 #
-# `display` is gauge (default) | graph | text. The gauge draws a 0-100% ring, which
-# is right for the usage percentages but meaningless for temperatures and network
-# throughput -- those use "text" and render as glyph + value only.
+# `visualization` is gauge (default) | graph | none. The gauge draws a 0-100% ring,
+# which is right for the usage percentages but meaningless for temperatures and
+# network throughput -- those use "none" and render as glyph + value only
+# (`show_value` defaults to true).
 #
 # Check any edit here with `noctalia config validate ~/.config/noctalia/config.toml`:
 # unknown keys are only WARNs, so a typo silently does nothing at runtime.
@@ -64,14 +65,14 @@ stat = "cpu_usage"
 [widget.sysmon-cpu-temp]
 type          = "sysmon"
 stat          = "cpu_temp"
-display       = "text"
+visualization = "none"
 
 # gpu_temp only reports anything if [system.monitor] gpu_poll_seconds is non-zero
 # -- see below.
 [widget.sysmon-gpu-temp]
 type          = "sysmon"
 stat          = "gpu_temp"
-display       = "text"
+visualization = "none"
 {{ end }}
 [system.monitor]
 {{- if $role.sysmon }}
