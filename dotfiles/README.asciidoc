@@ -82,6 +82,9 @@ deploying the wrong tree.
   `us` / `altgr-intl` XKB variant) and make it the default input source in both
   the session and the login window. No-op on Linux. The `.keylayout` file itself
   is fetched by `.chezmoiexternal.toml.tmpl`, not vendored.
+* `run_onchange_after_darwin-input-source-hotkeys.sh.tmpl` disables the macOS
+  input-source shortcuts, so kbd:[Ctrl+Space] reaches tmux as its prefix.
+  No-op on Linux.
 * `.chezmoiexternal.toml.tmpl` pulls three things from upstream rather than
   vendoring them, each gated on a capability: the tmux plugin manager and that
   keyboard layout on `darwin` (Arch gets TPM from a package), and zathura's

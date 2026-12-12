@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+{{- $role := index .roles .machine }}
+{{- if ne $role.os "darwin" }}
+# Not a macOS machine -- nothing claims Ctrl+Space there.
+exit 0
+{{- else }}
+#
+# Disables the two macOS "Input Sources" keyboard shortcuts:
+#
+#   60  Select the previous input source    Ctrl+Space
+#   61  Select next source in Input menu    Ctrl+Option+Space
+#
+# Ctrl+Space is the tmux prefix on every machine, and macOS swallows it before
+# the terminal sees it. 61 goes too because the shortcuts are not used at all --
+# the Input menu in the menu bar still switches layout.
+#
+# The magic numbers in `parameters`: 32 is the ASCII code for space, 49 its
+# keycode, and the third is the modifier mask (262144 = Control,
+# 786432 = Control+Option). They are written back unchanged so that re-enabling
+# the shortcut in System Settings restores the original binding.
+#
+# run_onchange_: the content is static, so this runs once per machine and again
+# only if this file changes. Ticking a shortcut back on in System Settings is
+# therefore not undone by the next apply.
+set -euo pipefail
+
+hotkey() {
+    # $1 = hotkey id, $2 = modifier mask
+    defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$1" \
+        "<dict><key>enabled</key><false/><key>value</key><dict><key>type</key><string>standard</string><key>parameters</key><array><integer>32</integer><integer>49</integer><integer>$2</integer></array></dict></dict>"
+}
+
+hotkey 60 262144
+hotkey 61 786432
+
+# Applies the change to the running session without a logout.
+/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+
+echo "Input-source shortcuts disabled (Ctrl+Space is free for tmux)."
+{{- end }}
