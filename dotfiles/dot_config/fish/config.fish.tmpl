@@ -49,8 +49,12 @@ if status is-interactive
     --color=selected-bg:#45475A \
     --color=border:#6C7086,label:#CDD6F4"
 
-    # fzf.fish : bind directory search to Ctrl+T, keep the other defaults
-    fzf_configure_bindings --directory=\ct
+    # fzf.fish : bind directory search to Ctrl+T, keep the other defaults.
+    # Guarded: the plugin comes from Fisher (run_onchange_after_fish-plugins.sh),
+    # and a shell that starts before it has run must not error on every prompt.
+    if functions -q fzf_configure_bindings
+        fzf_configure_bindings --directory=\ct
+    end
 
     #Starship.rs
     starship init fish | source

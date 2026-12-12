@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#
+# Installs the Fisher plugins listed in ~/.config/fish/fish_plugins (fzf.fish,
+# catppuccin, autovenv, and Fisher itself). Deploying fish_plugins on its own does
+# nothing: Fisher has to exist and run `fisher update` before config.fish's call
+# to fzf_configure_bindings resolves. Without this, a fresh machine fails with
+# "Unknown command: fzf_configure_bindings" on every shell start.
+#
+# run_onchange_after_: after, so the new fish_plugins is already on disk, and
+# after the Brewfile script on macOS, which is what installs fish. The hash at
+# the bottom re-runs it whenever the plugin list changes, and only then.
+#
+# `fisher update` also removes plugins that are no longer in the list.
+set -euo pipefail
+
+if ! command -v fish >/dev/null 2>&1; then
+    echo "fish-plugins: fish not on PATH -- skipping (install fish, then re-run chezmoi apply)." >&2
+    exit 0
+fi
+
+echo "Installing Fisher plugins from ~/.config/fish/fish_plugins ..."
+fish --no-config -c '
+    if not functions -q fisher
+        curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source
+        or exit 1
+    end
+    fisher update
+'
+echo "Done."
+
+# --- change detection (do not edit): fish_plugins hash ---
+# fish_plugins  {{ include "dot_config/fish/fish_plugins" | sha256sum }}
