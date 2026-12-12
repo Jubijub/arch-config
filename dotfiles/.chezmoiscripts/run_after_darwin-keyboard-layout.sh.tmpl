@@ -140,6 +140,15 @@ rank = {name: i for i, name in enumerate(order)}
 layouts = sorted(found, key=lambda e: rank.get(e.get("KeyboardLayout Name"), len(rank)))
 
 missing = [n for n in order if n not in {e.get("KeyboardLayout Name") for e in layouts}]
+# The preferred layout missing is fatal, not a warning: writing the list anyway
+# hands the login window a fallback (ABC) as its default and reports success --
+# exactly what happened on the macmini's first apply, with one easily-missed
+# warning line as the only trace. A missing fallback is still just a warning.
+if order and order[0] in missing:
+    print(f"{order[0]} is not enabled in the user domain -- refusing to write "
+          "a login-window list without it. Enable it in System Settings > "
+          "Keyboard > Input Sources, then re-run chezmoi apply.", file=sys.stderr)
+    sys.exit(1)
 if missing:
     print("warning: not represented in the preference domain: "
           + ", ".join(missing), file=sys.stderr)
