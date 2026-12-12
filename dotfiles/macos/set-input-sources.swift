@@ -51,8 +51,20 @@ guard let all = TISCreateInputSourceList(nil, true)?.takeRetainedValue() as? [TI
 }
 
 let dryRun = ProcessInfo.processInfo.environment["DRY_RUN"] == "1"
+// One input source ID can map to SEVERAL TIS entries. A third-party .keylayout
+// installed into /Library/Keyboard Layouts shows up twice: once with the numeric
+// id declared in the file (us-altgr-intl: -11214) and once as a phantom with a
+// synthesised id (seen: -28676). A plain `byID[id] = s` kept whichever came last
+// -- the phantom -- so the layout got enabled and selected under the wrong entry
+// and never became active. Pick deterministically instead: an instance that is
+// already enabled if there is one, otherwise the first one TIS lists (the real
+// one, in practice). The other instances are disabled further down.
 var byID: [String: TISInputSource] = [:]
-for s in all { if let i = sourceID(s) { byID[i] = s } }
+for s in all {
+    guard let i = sourceID(s) else { continue }
+    if let cur = byID[i], isEnabled(cur) || !isEnabled(s) { continue }
+    byID[i] = s
+}
 
 var missing: [String] = []
 for id in wanted where byID[id] == nil { missing.append(id) }
@@ -71,9 +83,11 @@ for id in wanted {
     }
 }
 
-// Disable any other *keyboard layout* that is currently on.
+// Disable any other *keyboard layout* that is currently on -- including a
+// duplicate instance of a wanted ID that is not the one chosen above.
 for s in all {
-    guard let id = sourceID(s), isKeyboardLayout(s), isEnabled(s), !wanted.contains(id) else { continue }
+    guard let id = sourceID(s), isKeyboardLayout(s), isEnabled(s) else { continue }
+    if wanted.contains(id), let chosen = byID[id], CFEqual(chosen, s) { continue }
     if dryRun { print("would disable \(id)"); continue }
     let err = TISDisableInputSource(s)
     if err != noErr { FileHandle.standardError.write("disable \(id) failed: \(err)\n".data(using: .utf8)!) }
