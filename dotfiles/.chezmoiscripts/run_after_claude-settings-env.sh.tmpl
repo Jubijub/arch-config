@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 #
-# Keeps SSH_ASKPASS / SSH_ASKPASS_REQUIRE in the `env` block of
-# ~/.claude/settings.json (wiki 08, "Non-interactive use"). The file itself is
-# NOT chezmoi-managed -- Claude Code writes to it (/config, accepted dialogs) and
-# a managed copy would revert those on every apply. So this merges exactly two
-# keys with jq and leaves everything else alone.
+# Keeps Claude Code's own environment in the `env` block of
+# ~/.claude/settings.json (wiki 08, "Non-interactive use"):
+#   - SSH_ASKPASS / SSH_ASKPASS_REQUIRE, so ssh can ask for the FIDO2 PIN
+#     without a terminal;
+#   - GIT_CONFIG_COUNT / GIT_CONFIG_KEY_0 / GIT_CONFIG_VALUE_0, which point
+#     user.signingkey at the no-touch Claude key (~/.ssh/id_ed25519_sk_claude),
+#     so Claude's commits are signed without a touch while your own terminal
+#     keeps signing with the touch key. Only set when this machine has at least
+#     one ~/.ssh/id_ed25519_sk_claude-XXX; otherwise they are removed and Claude
+#     signs with the main key like everything else.
+# The file itself is NOT chezmoi-managed -- Claude Code writes to it (/config,
+# accepted dialogs) and a managed copy would revert those on every apply. So this
+# merges exactly these keys with jq and leaves everything else alone.
 #
 # run_after_ (not run_onchange_): it runs on every `chezmoi apply`, is idempotent
 # and silent when nothing changes, so a hand-deleted key comes back.
@@ -14,6 +22,7 @@ SETTINGS="{{ .chezmoi.homeDir }}/.claude/settings.json"
 # Absolute on purpose: values in that env block are literal, neither ~ nor $HOME
 # is expanded, which is why this is templated per machine.
 ASKPASS="{{ .chezmoi.homeDir }}/.local/bin/ssh-askpass"
+CLAUDE_KEY="{{ .chezmoi.homeDir }}/.ssh/id_ed25519_sk_claude"
 
 if ! command -v jq >/dev/null 2>&1; then
     echo "claude-settings-env: jq not found (yay -S jq / brew install jq)" >&2
@@ -23,15 +32,39 @@ fi
 mkdir -p "$(dirname "$SETTINGS")"
 [ -s "$SETTINGS" ] || echo '{}' > "$SETTINGS"
 
-if jq -e --arg p "$ASKPASS" \
-      '(.env.SSH_ASKPASS == $p) and (.env.SSH_ASKPASS_REQUIRE == "force")' \
-      "$SETTINGS" >/dev/null; then
+# Is there a Claude key for at least one YubiKey on this machine?
+if compgen -G "${CLAUDE_KEY}-*" >/dev/null; then
+    use_claude_key=true
+else
+    use_claude_key=false
+fi
+
+FILTER='
+  (.env // {}) as $env
+  | ($env | del(.GIT_CONFIG_COUNT, .GIT_CONFIG_KEY_0, .GIT_CONFIG_VALUE_0))
+    + {SSH_ASKPASS: $askpass, SSH_ASKPASS_REQUIRE: "force"}
+    + (if $claude then {GIT_CONFIG_COUNT: "1",
+                        GIT_CONFIG_KEY_0: "user.signingkey",
+                        GIT_CONFIG_VALUE_0: $key}
+       else {} end)
+  | . as $new
+  | if $check then ($env == $new) else ($root | .env = $new) end'
+
+run_jq() {
+    jq --arg askpass "$ASKPASS" --arg key "$CLAUDE_KEY" \
+       --argjson claude "$use_claude_key" --argjson check "$1" \
+       '. as $root | '"$FILTER" "$SETTINGS"
+}
+
+if [ "$(run_jq true)" = true ]; then
     exit 0
 fi
 
 tmp="$(mktemp "${SETTINGS}.XXXXXX")"
-jq --arg p "$ASKPASS" \
-   '.env = ((.env // {}) + {SSH_ASKPASS: $p, SSH_ASKPASS_REQUIRE: "force"})' \
-   "$SETTINGS" > "$tmp"
+run_jq false > "$tmp"
 mv "$tmp" "$SETTINGS"
-echo "claude-settings-env: merged SSH_ASKPASS into $SETTINGS (takes effect on the next Claude Code session)"
+if $use_claude_key; then
+    echo "claude-settings-env: updated $SETTINGS (askpass + Claude signing key; takes effect on the next Claude Code session)"
+else
+    echo "claude-settings-env: updated $SETTINGS (askpass, no Claude signing key on this machine; takes effect on the next Claude Code session)"
+fi
