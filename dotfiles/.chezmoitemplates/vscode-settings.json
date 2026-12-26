@@ -5,5 +5,7 @@
     "editor.fontFamily": "'Iosevka NF', 'monospace', monospace",
     "claudeCode.preferredLocation": "panel",
     "C_Cpp.default.cStandard": "c23",
-    "C_Cpp.default.cppStandard": "c++23"
+    "C_Cpp.default.cppStandard": "c++23",
+    "claudeCode.hideOnboarding": true,
+    "claudeCode.newLook": true
 }
