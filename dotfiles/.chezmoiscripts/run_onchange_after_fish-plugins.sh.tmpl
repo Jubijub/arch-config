@@ -11,6 +11,11 @@
 # the bottom re-runs it whenever the plugin list changes, and only then.
 #
 # `fisher update` also removes plugins that are no longer in the list.
+#
+# Do not add --no-config: Fisher 4 kept its records in universal variables, which
+# --no-config hides. Fisher 5 then cannot import them into its fisher_records file
+# and refuses to overwrite the plugins it no longer knows it installed. For the
+# same import, the current Fisher is fetched when fisher_records does not exist.
 set -euo pipefail
 
 if ! command -v fish >/dev/null 2>&1; then
@@ -19,8 +24,8 @@ if ! command -v fish >/dev/null 2>&1; then
 fi
 
 echo "Installing Fisher plugins from ~/.config/fish/fish_plugins ..."
-fish --no-config -c '
-    if not functions -q fisher
+fish -c '
+    if not functions -q fisher; or not test -e $__fish_config_dir/fisher_records
         curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source
         or exit 1
     end
